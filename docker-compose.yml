@@ -1,0 +1,86 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: krikbuzz-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-krikbuzz}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-krikbuzz}
+      POSTGRES_DB: ${POSTGRES_DB:-krikbuzz_live}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-krikbuzz} -d ${POSTGRES_DB:-krikbuzz_live}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: krikbuzz-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DEBUG: ${DEBUG:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://krikbuzz:krikbuzz@postgres:5432/krikbuzz_live}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-60}
+      LOGIN_RATE_LIMIT_ATTEMPTS: ${LOGIN_RATE_LIMIT_ATTEMPTS:-5}
+      LOGIN_RATE_LIMIT_WINDOW_SECONDS: ${LOGIN_RATE_LIMIT_WINDOW_SECONDS:-60}
+      DEMO_SIMULATOR_ENABLED: ${DEMO_SIMULATOR_ENABLED:-true}
+      DEMO_SIMULATOR_INTERVAL_SECONDS: ${DEMO_SIMULATOR_INTERVAL_SECONDS:-3.0}
+      WS_CLIENT_QUEUE_SIZE: ${WS_CLIENT_QUEUE_SIZE:-128}
+      WS_SEND_TIMEOUT_SECONDS: ${WS_SEND_TIMEOUT_SECONDS:-2.0}
+      WS_HEARTBEAT_SECONDS: ${WS_HEARTBEAT_SECONDS:-25.0}
+      WS_REPLAY_BATCH_SIZE: ${WS_REPLAY_BATCH_SIZE:-200}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
+      GEMINI_TIMEOUT_SECONDS: ${GEMINI_TIMEOUT_SECONDS:-5.0}
+      CHAT_MAX_MESSAGE_LENGTH: ${CHAT_MAX_MESSAGE_LENGTH:-500}
+      CHAT_RATE_LIMIT_MESSAGES: ${CHAT_RATE_LIMIT_MESSAGES:-8}
+      CHAT_RATE_LIMIT_WINDOW_SECONDS: ${CHAT_RATE_LIMIT_WINDOW_SECONDS:-10}
+      CHAT_MUTE_DURATION_MINUTES: ${CHAT_MUTE_DURATION_MINUTES:-15}
+      CHAT_WARNINGS_BEFORE_MUTE: ${CHAT_WARNINGS_BEFORE_MUTE:-2}
+      MODERATION_BLOCK_CONFIDENCE: ${MODERATION_BLOCK_CONFIDENCE:-0.75}
+      MODERATION_FLAG_THRESHOLD: ${MODERATION_FLAG_THRESHOLD:-0.45}
+      AI_COMMENTARY_ENABLED: ${AI_COMMENTARY_ENABLED:-true}
+      AI_ASK_RATE_LIMIT_PER_MIN: ${AI_ASK_RATE_LIMIT_PER_MIN:-12}
+      AI_CONTEXT_CACHE_TTL_SECONDS: ${AI_CONTEXT_CACHE_TTL_SECONDS:-3.0}
+      BIGBALL_ENABLED: ${BIGBALL_ENABLED:-false}
+      BIGBALL_API_KEY: ${BIGBALL_API_KEY:-}
+      BIGBALL_API_BASE_URL: ${BIGBALL_API_BASE_URL:-https://api.bigballsdata.com}
+      BIGBALL_TIMEOUT_SECONDS: ${BIGBALL_TIMEOUT_SECONDS:-8.0}
+      BIGBALL_CACHE_TTL_SECONDS: ${BIGBALL_CACHE_TTL_SECONDS:-15.0}
+      REDIS_URL: ${REDIS_URL:-redis://localhost:6379/0}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_WS_BASE_URL: ws://localhost:8000/ws
+    container_name: krikbuzz-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_started
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+
+volumes:
+  postgres_data:
+    driver: local
