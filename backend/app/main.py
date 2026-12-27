@@ -1,4 +1,5 @@
 import asyncio
+import os
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -42,10 +43,11 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         cors_origins=settings.cors_origin_list,
         demo_simulator_enabled=settings.demo_simulator_enabled,
     )
+    is_serverless = os.environ.get("VERCEL") == "1"
     ws_manager.bind_loop(asyncio.get_running_loop())
-    if settings.ai_commentary_enabled and settings.app_env != "test":
+    if settings.ai_commentary_enabled and settings.app_env != "test" and not is_serverless:
         commentary_worker.start(asyncio.get_running_loop())
-    if settings.demo_simulator_enabled and settings.app_env != "test":
+    if settings.demo_simulator_enabled and settings.app_env != "test" and not is_serverless:
         await demo_simulator.start()
     try:
         yield
