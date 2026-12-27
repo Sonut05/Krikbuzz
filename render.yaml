@@ -1,0 +1,56 @@
+services:
+  - type: web
+    name: krikbuzz-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_URL
+        fromDatabase:
+          name: krikbuzz-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: JWT_EXPIRE_MINUTES
+        value: "60"
+      - key: DEMO_SIMULATOR_ENABLED
+        value: "false"
+      - key: AI_COMMENTARY_ENABLED
+        value: "true"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.1-flash-lite
+      - key: GEMINI_TIMEOUT_SECONDS
+        value: "8.0"
+      - key: BIGBALL_ENABLED
+        value: "true"
+      - key: BIGBALL_API_KEY
+        sync: false
+      - key: BIGBALL_API_BASE_URL
+        value: https://api.bigballsdata.com
+      - key: BIGBALL_TIMEOUT_SECONDS
+        value: "8.0"
+      - key: BIGBALL_CACHE_TTL_SECONDS
+        value: "15.0"
+      - key: CORS_ORIGINS
+        value: https://krikbuzz01.vercel.app
+
+databases:
+  - name: krikbuzz-db
+    plan: free
+    databaseName: krikbuzz_live
+    user: krikbuzz
